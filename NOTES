@@ -1,0 +1,107 @@
+# Etsy integration lifecycle diagram: mermaid.ts
+# **********************************************
+graph TD
+    subgraph Sourcing_Agents[Supply Chain Agents]
+        A[DIYJewelry Scraper] -->|Settings Data| C{Central Inventory}
+        B[GemsNGems Scraper] -->|Gemstone Data| C
+    end
+
+    subgraph Core_Logic[EarringOS Core]
+        C --> D[Product Configurator]
+        D -->|AI Logic| E[Costing & Pricing Engine]
+        E --> F[Virtual Assembly Queue]
+    end
+
+    subgraph Sales_Marketing[AI Growth Loop]
+        F --> G[Etsy API Integration]
+        G -->|Sales Data| H[AI Marketing Agent]
+        H -->|SEO & Social| I[Etsy/Instagram/Pinterest]
+        I -->|Demand Signals| E
+    end
+
+
+# Database Schema typescript code, prisma ORM locate in prisma/schema.prisma
+# *******************************************
+// Physical Components (Settings and Stones)
+model Component {
+  id           String   @id @default(cuid())
+  name         String   // e.g., "6mm Round 14k Gold Stud Setting"
+  type         ComponentType // SETTING or GEMSTONE
+  material     String?  // "Sterling Silver" | "14k Gold"
+  gemType      String?  // "CZ" | "Lab-Created Sapphire"
+  supplierUrl  String
+  costPerUnit  Decimal
+  stockLevel   Int      @default(0)
+  reorderPoint Int      @default(10)
+  products     ProductComponent[]
+}
+
+// The Finished Earring Pair
+model Product {
+  id           String   @id @default(cuid())
+  title        String   // AI-Generated: "Lustrous 14k Gold 2ct Emerald CZ Studs"
+  description  String   @db.Text
+  sku          String   @unique
+  price        Decimal
+  etsyListingId String?
+  components   ProductComponent[]
+  inventory    Int      @default(0)
+  status       Status   @default(DRAFT) // DRAFT, ACTIVE, SOLD_OUT
+}
+
+// Relationship table for Bill of Materials (BOM)
+model ProductComponent {
+  id          String    @id @default(cuid())
+  productId   String
+  componentId String
+  quantity    Int       // Usually 2 for a pair of earrings
+  product     Product   @relation(fields: [productId], references: [id])
+  component   Component @relation(fields: [componentId], references: [id])
+}
+
+SUPABASE/ETSYINTEGRATION .TS Application  
+NOTES: DEC 26/25:  prisma => supabase integration is not complete.  see: https://supabase.com/docs/guides/database/prisma
+
+Project URL: 
+https://wkjqflaqiacfaaocjryg.supabase.co 
+
+publishable API key: 
+sb_publishable_tPhxOVEBHsOP9x4BgvRHlQ_kEk_poFq
+
+connection string(via pooling):
+postgresql://postgres.wkjqflaqiacfaaocjryg:[YOUR-PASSWORD]@aws-0-us-west-2.pooler.supabase.com:6543/postgres?pgbouncer=true
+connection stringt(direct):
+postgresql://postgres.wkjqflaqiacfaaocjryg:[YOUR-PASSWORD]@aws-0-us-west-2.pooler.supabase.com:5432/postgres
+
+PARAMETERS: 
+host: db.wkjqflaqiacfaaocjryg.supabase.co
+port: 5432 => should be 6543 for pooler?
+database:postgres
+user: postgres.wkjqflaqiacfaaocjryg
+pool_mode: session
+
+NOTES:  Supabase provides a direct IPv6 connection string on port 5432.  However, native IPv6 outbound routing for serverless functions is not reliably supported by Vercel and Github Actions.  Therefore, support for direct LOCAL connections on port 5432 and Session Pooler REMOTE connections on  6543 is required.
+-   reference url:  https://supabase.com/dashboard/project/wkjqflaqiacfaaocjryg?showConnect=true&method=session
+NOTE: This reference URL identifies port 5432 for both direct and session pooler methods, on the 'Connection String' tab which appears to be an oversight.
+
+
+.env.local vars for Prisma: 
+
+# Connect to Supabase via connection pooling
+DATABASE_URL="postgresql://postgres.wkjqflaqiacfaaocjryg:[YOUR-PASSWORD]@aws-0-us-west-2.pooler.supabase.com:5432/postgres?pgbouncer=true"
+
+# Direct connection to the database. Used for migrations
+DIRECT_URL="postgresql://postgres:[YOUR-PASSWORD]@db.wkjqflaqiacfaaocjryg.supabase.co:5432/postgres"
+
+prisma/schema.prisma  
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+         

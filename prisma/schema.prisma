@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+// 1. Define the missing Enums
+enum ComponentType {
+  SETTING
+  GEMSTONE
+}
+
+enum Status {
+  DRAFT
+  ACTIVE
+  SOLD_OUT
+}
+
+// 2. Physical Components
+model Component {
+  id           String             @id @default(cuid())
+  name         String
+  type         ComponentType
+  material     String?            // e.g., "14k Gold"
+  gemType      String?            // e.g., "CZ"
+  supplierUrl  String
+  costPerUnit  Decimal            @db.Decimal(10, 2)
+  stockLevel   Int                @default(0)
+  reorderPoint Int                @default(10)
+  
+  // Relations & Metadata
+  products     ProductComponent[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+// 3. The Finished Product (e.g., Earring Pair)
+model Product {
+  id            String             @id @default(cuid())
+  title         String
+  description   String             @db.Text
+  sku           String             @unique
+  price         Decimal            @db.Decimal(10, 2)
+  etsyListingId String?
+  inventory     Int                @default(0)
+  status        Status             @default(DRAFT)
+  
+  // Relations & Metadata
+  components    ProductComponent[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+// 4. Join Table (Bill of Materials)
+model ProductComponent {
+  id          String    @id @default(cuid())
+  productId   String
+  componentId String
+  quantity    Int       @default(1) // Usually 2 for earrings
+  
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  component   Component @relation(fields: [componentId], references: [id], onDelete: Cascade)
+
+  // Indexing for performance
+  @@index([productId])
+  @@index([componentId])
+}
